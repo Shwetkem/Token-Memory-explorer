@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token &amp; Memory Explorer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-mark" aria-hidden="true">{}</div>
+        <div>
+          <h1 class="app-title">Token &amp; Memory Explorer</h1>
+          <p class="app-subtitle">Interactive guide to BPE tokenization and stateless LLM conversation memory</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="tokenizer-status" class="status-pill status-loading" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-text">Loading o200k_base…</span>
+        </span>
+        <button
+          id="theme-toggle"
+          type="button"
+          class="btn btn-ghost btn-icon"
+          aria-label="Switch to dark theme"
+          title="Toggle light/dark theme"
+        >
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="Explorer sections">
+      <button
+        id="tab-btn-tokenizer"
+        type="button"
+        class="tab-btn active"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-tokenizer"
+        data-tab="tokenizer"
+      >
+        Tokenizer
+      </button>
+      <button
+        id="tab-btn-chat"
+        type="button"
+        class="tab-btn"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-chat"
+        data-tab="chat"
+        tabindex="-1"
+      >
+        Chat
+      </button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: TOKENIZER -->
+      <section
+        id="panel-tokenizer"
+        class="tab-panel active"
+        role="tabpanel"
+        aria-labelledby="tab-btn-tokenizer"
+      >
+        <div id="tokenizer-loading-banner" class="banner banner-info" role="status" aria-live="polite">
+          Loading <code>o200k_base</code> vocabulary from jsDelivr CDN… Token counts and chips will appear as soon as it is ready.
+        </div>
+
+        <div id="tokenizer-error-banner" class="banner banner-error hidden" role="alert"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <label for="tokenizer-input" class="field-label">Input text to encode</label>
+              <p class="field-hint">Encoded live (~200 ms debounce) with <code>o200k_base</code>. Spaces appear as <code>·</code> and newlines as <code>⏎</code>.</p>
+            </div>
+            <div class="btn-group">
+              <button id="tokenizer-reset-btn" type="button" class="btn btn-secondary btn-sm">Default example</button>
+              <button id="tokenizer-clear-btn" type="button" class="btn btn-ghost btn-sm">Clear</button>
+            </div>
+          </div>
+          <textarea
+            id="tokenizer-input"
+            class="textarea-input"
+            rows="4"
+            placeholder="Type or paste text to tokenize…"
+            spellcheck="false"
+          >Hi my name is Shwetkem Bajpai</textarea>
+
+          <div class="stats-bar" aria-label="Tokenization metrics">
+            <div class="stat-item">
+              <span class="stat-label">Tokens</span>
+              <span id="stat-token-count" class="stat-value">–</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Characters</span>
+              <span id="stat-char-count" class="stat-value">–</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Tokens / char</span>
+              <span id="stat-ratio" class="stat-value">–</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tokenizer-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Token chips</h2>
+                <p class="field-hint">Click any chip to decode that single token ID.</p>
+              </div>
+            </div>
+            <div id="token-chips" class="token-chips" aria-live="polite"></div>
+
+            <div id="chip-inspect" class="chip-inspect hidden" aria-live="polite">
+              <div class="chip-inspect-header">
+                <span class="chip-inspect-title">Single-token decode</span>
+                <code id="chip-inspect-call" class="code-inline"></code>
+              </div>
+              <div class="chip-inspect-body">
+                <span>Visible: <strong id="chip-inspect-visible" class="mono-box"></strong></span>
+                <span>Raw string: <code id="chip-inspect-raw" class="code-inline"></code></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Token table (<code>ID = text</code>)</h2>
+                <p class="field-hint">Mirrors the notebook loop <code>encoding.decode([token_id])</code>.</p>
+              </div>
+            </div>
+            <pre id="token-lines" class="token-lines" aria-live="polite"></pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <label for="decode-ids-input" class="field-label">Decode IDs</label>
+              <p class="field-hint">Enter comma-separated token IDs (for example <code>12194, 922, 1308</code>) to decode them back into text.</p>
+            </div>
+          </div>
+          <div class="decode-row">
+            <input
+              id="decode-ids-input"
+              type="text"
+              class="text-input mono-input"
+              placeholder="12194, 922, 1308, 382"
+              value="12194, 922, 1308"
+              autocomplete="off"
+              spellcheck="false"
+            >
+            <button id="decode-ids-btn" type="button" class="btn btn-primary">Decode</button>
+          </div>
+          <div id="decode-ids-error" class="inline-error hidden" role="alert"></div>
+          <div class="decode-output-box">
+            <span class="decode-output-label">Decoded text:</span>
+            <pre id="decode-ids-output" class="decode-output" aria-live="polite"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CHAT -->
+      <section
+        id="panel-chat"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="tab-btn-chat"
+        hidden
+      >
+        <div class="card config-card">
+          <div class="config-grid">
+            <div class="field-group">
+              <label for="api-key-input" class="field-label">Gemini API key</label>
+              <div class="password-wrap">
+                <input
+                  id="api-key-input"
+                  type="password"
+                  class="text-input"
+                  placeholder="AIza…"
+                  autocomplete="off"
+                  spellcheck="false"
+                >
+                <button
+                  id="toggle-key-visibility"
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  aria-label="Show API key"
+                  aria-pressed="false"
+                >
+                  Show
+                </button>
+              </div>
+              <p class="field-hint security-note">
+                Stored in memory only (never saved to storage). Because requests run in your browser, your key is visible in browser DevTools — use for local/personal use only.
+              </p>
+            </div>
+
+            <div class="field-group">
+              <label for="model-input" class="field-label">Model</label>
+              <input
+                id="model-input"
+                type="text"
+                class="text-input mono-input"
+                value="gemini-2.5-flash-lite"
+                autocomplete="off"
+                spellcheck="false"
+              >
+              <p class="field-hint">
+                Pick a model listed by the Gemini OpenAI-compatible <code>/models</code> endpoint (default: <code>gemini-2.5-flash-lite</code>).
+              </p>
+            </div>
+
+            <div class="field-group config-system">
+              <label for="system-prompt-input" class="field-label">System message (<code>messages[0]</code>)</label>
+              <input
+                id="system-prompt-input"
+                type="text"
+                class="text-input"
+                value="You are a helpful assistant."
+              >
+              <p class="field-hint">Always placed as the first <code>{ role: "system", content }</code> item.</p>
+            </div>
+          </div>
+
+          <div class="chat-toolbar">
+            <label class="toggle-control" for="send-history-toggle">
+              <input id="send-history-toggle" type="checkbox" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-label-text">
+                <strong>Send history</strong>
+                <span class="toggle-sub">When off, only your latest message is sent</span>
+              </span>
+            </label>
+
+            <div class="btn-group">
+              <button id="memory-test-btn" type="button" class="btn btn-primary">
+                Try the memory test
+              </button>
+              <button id="reset-chat-btn" type="button" class="btn btn-secondary">
+                Reset conversation
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-workspace">
+          <!-- Conversation Column -->
+          <div class="card chat-column">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Conversation</h2>
+                <p class="field-hint">Each LLM call is stateless — memory is an illusion created by resending history.</p>
+              </div>
+            </div>
+
+            <div id="chat-error-banner" class="banner banner-error hidden" role="alert">
+              <span id="chat-error-text"></span>
+              <button id="chat-error-dismiss" type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss error">✕</button>
+            </div>
+
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <div class="chat-empty">
+                <p>Enter your Gemini API key above, then send a message or click <strong>Try the memory test</strong>.</p>
+                <p class="field-hint">Try toggling <strong>Send history</strong> off to watch the model forget your name on the next turn.</p>
+              </div>
+            </div>
+
+            <div id="chat-loading" class="chat-loading hidden" role="status" aria-live="polite">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="chat-loading-text">Waiting for model response…</span>
+            </div>
+
+            <form id="chat-form" class="chat-composer">
+              <label for="chat-input" class="sr-only">Your message</label>
+              <textarea
+                id="chat-input"
+                class="textarea-input chat-textarea"
+                rows="2"
+                placeholder="Type a message… (Enter to send, Shift+Enter for newline)"
+              ></textarea>
+              <button id="chat-send-btn" type="submit" class="btn btn-primary">Send</button>
+            </form>
+          </div>
+
+          <!-- Inspector Column -->
+          <aside class="card inspector-column" aria-label="Model input payload inspector">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">What the model actually receives</h2>
+                <p class="field-hint">The exact <code>messages</code> array posted to <code>chat/completions</code>.</p>
+              </div>
+              <span id="payload-mode-badge" class="mode-badge mode-full">Full history</span>
+            </div>
+
+            <div class="token-cost-panel">
+              <div class="cost-metric">
+                <span class="stat-label">Last turn sent</span>
+                <span id="last-turn-tokens" class="stat-value">0 tokens</span>
+              </div>
+              <div class="cost-metric">
+                <span class="stat-label">Running total sent</span>
+                <span id="total-sent-tokens" class="stat-value">0 tokens</span>
+              </div>
+              <div class="cost-metric">
+                <span class="stat-label">Turns</span>
+                <span id="turn-count" class="stat-value">0</span>
+              </div>
+            </div>
+
+            <div id="turn-breakdown" class="turn-breakdown hidden" aria-label="Per-turn input token history"></div>
+
+            <pre id="payload-json" class="payload-json" aria-live="polite"></pre>
+          </aside>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "base64-js": "https://cdn.jsdelivr.net/npm/base64-js@1.5.1/+esm"
+      }
+    }
+  </script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
